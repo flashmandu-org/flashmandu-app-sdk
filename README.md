@@ -153,6 +153,12 @@ mcp: new McpSurface(tools: [
   base URL; tool code never runs inside the platform.
 - The host treats a tool's response as **untrusted third-party content** —
   the same as any other data an app returns.
+- `endpoint` is **allow-listed, not blacklisted**: it must be one or more
+  `/segment` groups made of `[A-Za-z0-9._~-]` characters (no bare `.` or `..`
+  segment), with an optional trailing slash — anything else (a scheme, `//`,
+  `?`, `#`, whitespace, backslashes, percent-encoding) is refused.
+- `inputSchema['properties']` must **not** declare `profile_id` — the host
+  injects it itself, so a tool cannot accept it as caller-supplied input.
 
 ## 3. Service provider, routes, sidebar
 

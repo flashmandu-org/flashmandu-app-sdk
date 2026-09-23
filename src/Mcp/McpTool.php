@@ -18,11 +18,17 @@ final readonly class McpTool
     /** Pattern a tool name must match: snake_case, starts with a letter, max 64 chars. */
     public const NAME_PATTERN = '/^[a-z][a-z0-9_]{0,63}$/';
 
+    /** Pattern an endpoint must match: one or more "/segment" groups, each segment from an allow-listed charset, optional trailing slash. */
+    public const ENDPOINT_PATTERN = '#^(/[A-Za-z0-9._~-]+)+/?$#';
+
+    /** Input property names the host injects itself; a tool's inputSchema must not declare these. */
+    public const RESERVED_INPUTS = ['profile_id'];
+
     /**
      * @param  string  $name  stable machine key surfaced to the MCP client; must match {@see NAME_PATTERN}
      * @param  string  $description  human/agent-facing description of what the tool does
-     * @param  array<string, mixed>  $inputSchema  JSON-Schema object describing the tool's input (must declare `type: object`)
-     * @param  string  $endpoint  path on the app's own base URL the host POSTs the call to; must start with "/", contain no "://" and no ".."
+     * @param  array<string, mixed>  $inputSchema  JSON-Schema object describing the tool's input (must declare `type: object`; `properties` must not declare any of {@see RESERVED_INPUTS})
+     * @param  string  $endpoint  path on the app's own base URL the host POSTs the call to; must be one or more "/segment" groups (each segment from `[A-Za-z0-9._~-]`, no bare "." or ".." segment), optional trailing slash — allow-listed, not blacklisted
      * @param  array<int, Scope>  $scopes  scopes this verb needs; must be a subset of the app's own {@see \Flashmandu\AppSdk\AppManifest::$scopes}
      * @param  bool  $readOnly  whether the verb only reads; write verbs should set this false
      */
@@ -46,16 +52,19 @@ final readonly class McpTool
             throw new InvalidArgumentException("MCP tool \"{$this->name}\" inputSchema must declare 'type' => 'object'.");
         }
 
-        if (! str_starts_with($this->endpoint, '/')) {
-            throw new InvalidArgumentException("MCP tool \"{$this->name}\" endpoint must start with \"/\": \"{$this->endpoint}\".");
+        $segments = explode('/', $this->endpoint);
+        $hasDotSegment = in_array('.', $segments, true) || in_array('..', $segments, true);
+
+        if (preg_match(self::ENDPOINT_PATTERN, $this->endpoint) !== 1 || $hasDotSegment) {
+            throw new InvalidArgumentException("MCP tool \"{$this->name}\" endpoint must be a plain path like \"/mcp/lookup\": \"{$this->endpoint}\".");
         }
 
-        if (str_contains($this->endpoint, '://')) {
-            throw new InvalidArgumentException("MCP tool \"{$this->name}\" endpoint must not contain a scheme: \"{$this->endpoint}\".");
-        }
-
-        if (str_contains($this->endpoint, '..')) {
-            throw new InvalidArgumentException("MCP tool \"{$this->name}\" endpoint must not contain \"..\": \"{$this->endpoint}\".");
+        if (is_array($this->inputSchema['properties'] ?? null)) {
+            foreach (self::RESERVED_INPUTS as $reserved) {
+                if (array_key_exists($reserved, $this->inputSchema['properties'])) {
+                    throw new InvalidArgumentException("MCP tool \"{$this->name}\" inputSchema must not declare \"{$reserved}\"; the host injects it.");
+                }
+            }
         }
 
         foreach ($this->scopes as $scope) {

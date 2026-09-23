@@ -62,15 +62,41 @@ it('refuses an inputSchema without type: object', function (): void {
         ->toThrow(InvalidArgumentException::class);
 });
 
-it('refuses endpoints that are unsafe', function (): void {
-    expect(fn () => new McpTool(name: 'valid_name', description: 'x', inputSchema: ['type' => 'object'], endpoint: 'no-leading-slash'))
+it('refuses unsafe endpoints', function (string $endpoint): void {
+    expect(fn () => new McpTool(name: 'valid_name', description: 'x', inputSchema: ['type' => 'object'], endpoint: $endpoint))
         ->toThrow(InvalidArgumentException::class);
+})->with([
+    '//evil.com/x',
+    '/\\evil.com',
+    '/%2e%2e/x',
+    '/a b',
+    '/a//b',
+    '/a/../b',
+    '/./x',
+    '/x?y=1',
+    '/x#f',
+    'http://evil.com/x',
+    'x',
+    '/',
+]);
 
-    expect(fn () => new McpTool(name: 'valid_name', description: 'x', inputSchema: ['type' => 'object'], endpoint: 'https://evil.example/x'))
-        ->toThrow(InvalidArgumentException::class);
+it('accepts safe plain-path endpoints', function (string $endpoint): void {
+    expect(fn () => new McpTool(name: 'valid_name', description: 'x', inputSchema: ['type' => 'object'], endpoint: $endpoint))
+        ->not->toThrow(Throwable::class);
+})->with([
+    '/mcp/lookup',
+    '/mcp/lookup/',
+    '/v1.2/tool_x',
+    '/a-b~c',
+]);
 
-    expect(fn () => new McpTool(name: 'valid_name', description: 'x', inputSchema: ['type' => 'object'], endpoint: '/x/../y'))
-        ->toThrow(InvalidArgumentException::class);
+it('refuses an inputSchema that declares the reserved profile_id property', function (): void {
+    expect(fn () => new McpTool(
+        name: 'valid_name',
+        description: 'x',
+        inputSchema: ['type' => 'object', 'properties' => ['profile_id' => ['type' => 'string']]],
+        endpoint: '/x',
+    ))->toThrow(InvalidArgumentException::class);
 });
 
 it('throws in fromArray() on an unknown scope string', function (): void {
