@@ -124,6 +124,36 @@ All fields are optional except `id` / `name` / `version`:
   (seed defaults, register notification types, clean up). Prefer leaving business
   records intact on uninstall.
 
+### MCP tools
+
+Declare MCP tool verbs the host's MCP proxy exposes to agents on the merchant's
+behalf:
+
+```php
+use Flashmandu\AppSdk\Mcp\McpSurface;
+use Flashmandu\AppSdk\Mcp\McpTool;
+
+mcp: new McpSurface(tools: [
+    new McpTool(
+        name: 'list_loyalty_balances',
+        description: 'List a customer\'s loyalty point balance.',
+        inputSchema: ['type' => 'object', 'properties' => ['customer_id' => ['type' => 'string']]],
+        endpoint: '/mcp/list-loyalty-balances',
+        scopes: [Scope::ReadCustomers],
+        readOnly: true,
+    ),
+]),
+```
+
+- A tool's `scopes` **must be a subset** of the app's own `scopes` above — the
+  manifest constructor calls `McpSurface::assertWithin()` and refuses to build
+  otherwise, so an app can never declare a verb needing access it did not
+  itself request.
+- The host **proxies** each call as an HTTP POST to `endpoint` on the app's own
+  base URL; tool code never runs inside the platform.
+- The host treats a tool's response as **untrusted third-party content** —
+  the same as any other data an app returns.
+
 ## 3. Service provider, routes, sidebar
 
 ```php
