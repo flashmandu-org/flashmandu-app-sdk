@@ -160,6 +160,33 @@ mcp: new McpSurface(tools: [
 - `inputSchema['properties']` must **not** declare `profile_id` — the host
   injects it itself, so a tool cannot accept it as caller-supplied input.
 
+#### The call your endpoint receives
+
+A signed JSON `POST`, verified exactly like a webhook with
+`Flashmandu\AppSdk\Webhooks\Verifier` and your install's webhook secret:
+
+```json
+{"tool": "list_loyalty_balances", "arguments": {"customer_id": "c_1"}, "profile_id": 42, "request_id": "…"}
+```
+
+Headers: `X-App-Event: mcp.tool_call`, `X-App-Signature`, `X-App-Timestamp`,
+`X-App-Delivery` (the `request_id`). Answer with a JSON body, within the host's
+timeout (5 s by default) and under its size cap (64 KB by default); anything
+else reaches the agent as "unavailable". Your answer is shown to the agent under
+`data.result`, marked untrusted.
+
+#### The review probe — do not act on it
+
+When your app is submitted for review, the host calls **every** tool once to
+check it conforms. The probe body carries `"probe": true` and `"profile_id": 0`,
+the request carries `X-App-Probe: 1`, and it is signed with a one-off secret
+your app cannot verify. **A write tool must not act on a probe**: answer it with
+any JSON body (a `4xx` is fine) and do nothing. The probe passes on a JSON
+answer, in time, under the cap, with a status below 500.
+
+Host limits per app: at most 50 tools, descriptions up to 1,024 characters, and
+an `inputSchema` up to 16 KB.
+
 ## 3. Service provider, routes, sidebar
 
 ```php
