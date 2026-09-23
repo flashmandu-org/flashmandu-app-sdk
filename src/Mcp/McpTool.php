@@ -19,7 +19,7 @@ final readonly class McpTool
     public const NAME_PATTERN = '/^[a-z][a-z0-9_]{0,63}$/';
 
     /** Pattern an endpoint must match: one or more "/segment" groups, each segment from an allow-listed charset, optional trailing slash. */
-    public const ENDPOINT_PATTERN = '#^(/[A-Za-z0-9._~-]+)+/?$#';
+    public const ENDPOINT_PATTERN = '#^(/[A-Za-z0-9._~-]+)+/?\z#';
 
     /** Input property names the host injects itself; a tool's inputSchema must not declare these. */
     public const RESERVED_INPUTS = ['profile_id'];

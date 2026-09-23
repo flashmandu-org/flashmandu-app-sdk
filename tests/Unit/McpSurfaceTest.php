@@ -75,6 +75,7 @@ it('refuses unsafe endpoints', function (string $endpoint): void {
     '/./x',
     '/x?y=1',
     '/x#f',
+    "/x\n",
     'http://evil.com/x',
     'x',
     '/',
